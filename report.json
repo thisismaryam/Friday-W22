@@ -1,0 +1,29 @@
+{
+  "base_model": "Qwen/Qwen2.5-1.5B-Instruct",
+  "license": "apache-2.0",
+  "adapter_url": "https://huggingface.co/Maryam4002/friday-card-patch",
+  "data_card_url": "https://github.com/thisismaryam/Friday-W22/blob/main/DATA_CARD.md",
+  "test_cards": 72,
+  "train_cards": 561,
+  "pass": {
+    "base": 0,
+    "prompted": 58,
+    "tuned": 71
+  },
+  "prompt_tokens": {
+    "base": 45.0,
+    "prompted": 115.0,
+    "tuned": 45.0
+  },
+  "gap_tuned_minus_prompted": {
+    "mean": 0.18055555555555555,
+    "ci95": [
+      0.09722222222222222,
+      0.2777777777777778
+    ],
+    "rounds": 1000,
+    "seed": 22
+  },
+  "leaked_test_cards": 0,
+  "unchecked_test_cards": 0
+}
