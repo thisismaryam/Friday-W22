@@ -29,6 +29,11 @@ def pile(question):
     # TODO 2 (s6-w22-d5, "Enough examples, in three piles"): use the last two digits, h % 100, to pick the
     #   pile: under 10 is "test" (the locked drawer), under 20 is "val" (it picks the best copy), and the rest
     #   is "train". A hash, never a coin flip, so copies can't land on both sides.
+    bucket = h % 100
+    if bucket < 10:
+        return "test"
+    if bucket < 20:
+        return "val"
     return "train"
 
 
@@ -40,7 +45,17 @@ def build_sets(chats):
     #   skip it (and count it in counts["failed_format"]) unless matches(chat["answer"]) is True;
     #   skip it (and count it in counts["copies"]) when its clean_key(question) was already kept;
     #   otherwise append it to sets[pile(chat["question"])]. A blank answer never matches, so it goes too.
-    sets["train"] = list(chats)
+    seen = set()
+    for chat in chats:
+        if not matches(chat["answer"]):
+            counts["failed_format"] += 1
+            continue
+        key = clean_key(chat["question"])
+        if key in seen:
+            counts["copies"] += 1
+            continue
+        seen.add(key)
+        sets[pile(chat["question"])].append(chat)
     counts.update({name: len(rows) for name, rows in sets.items()})
     sets["counts"] = counts
     return sets

@@ -12,7 +12,7 @@ NAME = "FRIDAY task card"  # rename it if you design your own format
 #   Our checker matches with re.DOTALL, where . also matches a line break, so use [^\n]+ for the text on
 #   one line, or one pattern can swallow two cards. \d+ is one or more digits, \n is a line break.
 #   It must refuse chatter before the card ("Sure thing!"), two cards, and an empty answer.
-PATTERN = r"TODO"
+PATTERN = r"TASK: [^\n]+\nWHEN: [^\n]+\nMINUTES: \d+"
 
 # Three answers that match PATTERN in full. Change them if you change the format.
 EXAMPLES = [

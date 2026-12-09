@@ -34,7 +34,8 @@ def make_app(answer_fn, key, adapter_url, report_fn=load_report):
         # TODO 6 (your Project 1 server, week 8: the test key): the checker sends
         #   "Authorization: Bearer <key>". When authorization is missing, or is not exactly "Bearer " + key,
         #   raise HTTPException(status_code=401, detail="missing or wrong key"). An empty key turns everyone away.
-        return None
+        if not key or authorization != "Bearer " + key:
+            raise HTTPException(status_code=401, detail="missing or wrong key")
 
     @app.get("/health")
     def health():
@@ -50,6 +51,8 @@ def make_app(answer_fn, key, adapter_url, report_fn=load_report):
         check_key(authorization)
         # TODO 7 (your Project 1 server, week 8: validation): any model other than "base" or "tuned" gets
         #   raise HTTPException(status_code=400, detail="model must be base or tuned").
+        if body.model not in ("base", "tuned"):
+            raise HTTPException(status_code=400, detail="model must be base or tuned")
         tuned = body.model == "tuned"
         messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": body.prompt}]
         text, _tokens = answer_fn(messages, tuned)  # the same short system prompt for both models

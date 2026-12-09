@@ -1,6 +1,6 @@
 # FRIDAY, Project 6: a small model that answers in my format
 
-(Rewrite this paragraph in your own words: your format, who reads it, and what the patch changed.)
+FRIDAY turns a student's request into a compact task card with a task, a time, and an estimated number of minutes. Students can scan the card and plan what to do next. This project builds a small data set and a LoRA patch intended to teach a language model to answer in that consistent three-line format.
 
 ## What is here
 
