@@ -1,0 +1,6 @@
+# For serving the real model on your laptop (serve.py, eval.py). Not used by the tests workflow.
+# Lower bounds checked against the libraries' docs on 16 Nov 2026.
+torch>=2.4
+transformers>=4.56
+peft>=0.17
+accelerate>=1.0
