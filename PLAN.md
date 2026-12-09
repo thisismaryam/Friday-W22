@@ -1,122 +1,80 @@
-
-
 # FRIDAY — Project 6: A Small Model That Answers in My Format
 
-## Project goal
+## Format
 
-The goal of this project is to teach FRIDAY to turn a student's request into a compact task card with three pieces of information:
+FRIDAY turns a student's request into a three-line task card. Nothing else is allowed in the answer: no greeting, no explanation, and only one card.
 
-- **TASK:** What needs to be done.
-- **TIME:** When the task should be done.
-- **MINUTES:** How long it is expected to take.
+```
+TASK: Call the dentist
+WHEN: Monday morning
+MINUTES: 10
+```
 
-Instead of asking a large language model to follow a long set of formatting instructions every time, I want to train a small model to produce this format more consistently using a LoRA fine-tuning patch.
+- **TASK:** what needs to be done.
+- **WHEN:** the day or time it should be done.
+- **MINUTES:** a whole number, the estimated time it takes.
 
-The project explores how data, prompt instructions, and fine-tuning affect a model's ability to follow a specific output format.
+**Who reads it.** A student planning their week reads the card at a glance, and a script reads it too. The script checks every answer with a regular expression (`p6/fmt.py`), so a card either matches in full or it fails. That is why the format has to be exact: a card that says `MINUTES ESTIMATE:` or starts with "Sure thing!" breaks the planner.
+
+## Tuning memo: why a prompt alone wasn't enough
+
+I measured the small model (Qwen2.5 1.5B Instruct) in three steps, on the same locked test cards, before deciding to train.
+
+| Step | Cards in the right format | Prompt size per request |
+|---|---|---|
+| Short prompt ("Answer as a FRIDAY card.") | 0 of 72 | 45 tokens |
+| Best long prompt (rules + two worked examples) | 58 of 72 (81%) | 115 tokens |
+| Short prompt + trained patch | 71 of 72 (99%) | 45 tokens |
+
+- The short prompt never produced a correct card. The model chatted instead (for example, a friendly reminder about brushing teeth).
+- The long prompt helped a lot, but about 1 card in 5 (14 of 72) still failed. It also adds 70 extra tokens to every single request, so it is slower and costs more each time.
+- A prompt has to be sent again with every request and can still be ignored. A patch is trained once and stays with the model, and the short prompt is enough afterwards.
+- On the test cards, the patch beat the long prompt by 18.1 points. The 95% paired interval is +9.7 to +27.8 points, which is above zero, so the gain is unlikely to be luck.
+
+**Why this is not the whole story.** All 700 training cards were written by an AI assistant from 28 school tasks and 25 sentence templates, so the test cards look like the training cards. The real-world score would probably be lower. I report that honestly in `DATA_CARD.md` and `EVAL.md`.
 
 ## How the project works
 
 The project follows a pipeline from defining the format to evaluating and serving the trained model.
 
-1. **Define the format:** Create a format specification with a name, a pattern, and three examples. This establishes exactly how FRIDAY should structure its task cards.
-2. **Prepare the dataset:** Convert question-and-answer examples into training, validation, and test JSONL files. Check each example against the required format before including it.
-3. **Train the model:** Upload the dataset to a free GPU notebook and fine-tune the selected base model using LoRA.
-4. **Save the best patch:** Use validation results to keep the best training checkpoint rather than automatically choosing the final one.
-5. **Run FRIDAY locally:** Load the original base model together with the trained adapter and expose the formatting functionality through a local server.
-6. **Evaluate the results:** Compare the base model, the base model with a longer prompt, and the tuned model. Check formatting accuracy and possible data leakage.
+1. **Define the format:** write the pattern and three examples in `p6/fmt.py`.
+2. **Prepare the dataset:** check every example against the pattern, drop blanks and copies, and split by a hash of the question into train, validation and test files.
+3. **Train the model:** upload the data to a free GPU notebook and fine-tune the base model with LoRA.
+4. **Save the best patch:** keep the checkpoint with the lowest validation loss, not just the last one.
+5. **Run FRIDAY:** load the base model together with the patch and expose it through a small server.
+6. **Evaluate:** compare base, prompted and tuned on the locked test cards, with a leak check and a paired interval.
 
 ## Milestones
 
 | Milestone | Work | Expected result |
 |---|---|---|
-| M1 — Format definition | Create `p6/fmt.py` with the required pattern and examples. | A clear, testable three-line format. |
-| M2 — Project foundation | Prepare the project structure and supporting files. | A working foundation for the remaining milestones. |
-| M3 — Dataset creation | Build and validate the training, validation, and test datasets. | JSONL files containing usable examples. |
-| M4 — Model training | Run the training notebook on a free GPU and save the best LoRA adapter. | A trained patch ready for local use. |
-| M5 — Local serving | Load the base model and adapter, then expose the required API endpoints. | FRIDAY running locally with formatting and reporting endpoints. |
-| M6 — Evaluation | Run the leak check, calculate the paired interval, and generate the evaluation report. | Evidence showing how much the patch improves formatting. |
+| M1 — Format definition | Create `p6/fmt.py` with the pattern and examples. | A clear, testable three-line format. |
+| M2 — Project foundation | Set up the repo, tests and supporting files. | A working base for the other milestones. |
+| M3 — Dataset creation | Build and validate the train, validation and test files. | JSONL files of usable examples. |
+| M4 — Model training | Run the notebook on a free GPU and publish the best LoRA patch. | A trained patch on the Hugging Face Hub. |
+| M5 — Serving | Load the base model and patch and expose the three routes. | FRIDAY answering in the format. |
+| M6 — Evaluation | Run the leak check, the paired interval and the report. | Evidence of how much the patch helps. |
 
 ## Dataset plan
 
-The dataset is an important part of this project because the model learns from the examples it receives.
-
-The examples are stored in JSONL format and contain:
-
-- `question`: The student's original request.
-- `answer`: The expected task-card response.
-- `source`: Whether the example is marked as `real` or `teacher`.
-
-The target is approximately 650 valid examples. The dataset is divided into training, validation, and test groups so that the model can be trained and evaluated on separate examples.
-
-The test set must contain at least 50 examples. The examples should follow the format specification and pass the format checks before being used.
+Each example has a `question` (the student's request), an `answer` (the correct card) and a `source` (`real` or `teacher`). The target was about 650 cards that pass the format check, with at least 50 in the locked test pile.
 
 ## Training plan
 
-The selected base model is `Qwen/Qwen2.5-1.5B-Instruct`.
+Base model: `Qwen/Qwen2.5-1.5B-Instruct` (licence apache-2.0). Training uses LoRA, which trains a small patch instead of every parameter, on a free Kaggle GPU. The patch is kept separate from the base model.
 
-Training will take place in a free GPU notebook using LoRA fine-tuning. LoRA allows the project to train a relatively small adapter instead of updating every parameter in the original model.
+## Serving plan
 
-The notebook will:
-
-1. Load the prepared datasets.
-2. Load the base language model.
-3. Apply the LoRA configuration.
-4. Train the adapter.
-5. Evaluate checkpoints using validation data.
-6. Keep the best checkpoint.
-7. Save the trained adapter for local deployment.
-
-The original base model remains separate from the trained adapter.
-
-## Local deployment
-
-After training, FRIDAY will run on the laptop using the base model and the saved LoRA adapter.
-
-The server will expose three main endpoints:
-
-- `/p6/format` — provides the required output format.
-- `/p6/answer` — generates a task card from a student's request.
-- `/p6/report` — provides the evaluation report and related results.
-
-A verifier key will protect the required project check. Configuration values such as the base model, adapter location, and data-card URL will be supplied through environment variables.
+The server has three routes, all protected by the verifier key: `/p6/format` (the pattern and examples), `/p6/answer` (base or tuned answer) and `/p6/report` (the evaluation report). The key and other settings come from environment variables and are never committed.
 
 ## Evaluation plan
 
-The evaluation will compare three approaches:
+Three arms are compared on the same locked test cards: base with the short prompt, base with the long prompt, and tuned with the short prompt. The results, the remaining errors and the limits are written in `EVAL.md`.
 
-1. **Base model with a short prompt:** Measures the model's original ability to follow the format.
-2. **Base model with a long prompt:** Measures how much detailed instructions and examples improve formatting.
-3. **Tuned model with a short prompt:** Measures whether the LoRA patch has taught the model to follow the format without relying on lengthy instructions.
-
-The evaluation will measure correct task cards, use a 13-word leak check, and calculate a paired interval to assess the difference in performance.
-
-The results will be documented in `EVAL.md`, including the remaining errors and limitations of the evaluation.
-
-## Testing and quality checks
-
-Automated tests will be run throughout development:
+## Quality checks
 
 ```bash
 python -m pytest
 ```
 
-The tests use a fake model so they can run without making real model requests or consuming API credits.
-
-GitHub Actions will also run the tests automatically, with network access disabled.
-
-Before considering the project complete, I will check that:
-
-- The format specification and examples are consistent.
-- Dataset examples pass the format checks.
-- Training, validation, and test files are generated correctly.
-- The best adapter is saved and can be loaded.
-- The local server exposes the required endpoints.
-- The evaluation script generates `EVAL.md` and `report.json`.
-- No API keys or verifier tokens are committed to GitHub.
-
-## Expected outcome
-
-By the end of Project 6, FRIDAY should be able to turn ordinary student requests into consistent three-line task cards using a small fine-tuned language model.
-
-The main objective is not to build a larger model, but to demonstrate how a carefully prepared dataset and a small LoRA patch can improve a model's ability to follow a specific output format.
-
+The tests use a fake model, so they run without a GPU, and GitHub Actions runs them with the network off. Before finishing I check that the examples all pass the pattern, the files are built correctly, the report is generated, and no key or token is in the repo.
